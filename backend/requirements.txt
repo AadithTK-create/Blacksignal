@@ -1,0 +1,9 @@
+# Backend foundation dependencies for BLACKSIGNAL
+fastapi==0.135.1
+Authlib==1.9.10
+httpx==0.28.1
+itsdangerous==2.2.0
+pydantic-settings==2.13.1
+pymongo==4.19.0
+reportlab==5.1.2
+uvicorn[standard]==0.42.0

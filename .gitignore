@@ -1,0 +1,95 @@
+
+# ==============================
+# BLACKSIGNAL - Git Ignore
+# ==============================
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.python-version
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Node.js
+node_modules/
+.next/
+out/
+.turbo/
+
+# Frontend builds
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# Generated security scan outputs
+scan_results/
+generated_reports/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE settings
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Docker local overrides
+docker-compose.override.yml
+
+# MongoDB local data
+data/db/
+mongodb_data/
+
+# Secrets and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Generated PDFs
+reports/generated/
+
+# Backup files
+*.bak
+*.backup
+*~
+
+.gstack/

@@ -1,0 +1,1 @@
+"""Linux authentication log collector."""

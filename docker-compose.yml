@@ -1,0 +1,83 @@
+services:
+  mongodb:
+    build:
+      context: .
+      dockerfile: deployment/docker/mongodb.Dockerfile
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in .env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?Set MONGO_APP_USERNAME in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$$MONGO_INITDB_ROOT_USERNAME\" --password \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand({ ping: 1 }).ok' | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: deployment/docker/backend.Dockerfile
+    restart: unless-stopped
+    environment:
+      BLACKSIGNAL_ENVIRONMENT: ${BLACKSIGNAL_ENVIRONMENT:-development}
+      BLACKSIGNAL_LOG_LEVEL: ${BLACKSIGNAL_LOG_LEVEL:-INFO}
+      BLACKSIGNAL_SERVICE_ROLE: api
+      BLACKSIGNAL_MONGODB_URI: mongodb://${MONGO_APP_USERNAME}:${MONGO_APP_PASSWORD}@mongodb:27017/blacksignal?authSource=blacksignal
+      BLACKSIGNAL_MONGODB_DATABASE: blacksignal
+      BLACKSIGNAL_JWT_SECRET: ${BLACKSIGNAL_JWT_SECRET:?Set BLACKSIGNAL_JWT_SECRET in .env}
+      BLACKSIGNAL_JWT_EXPIRE_MINUTES: ${BLACKSIGNAL_JWT_EXPIRE_MINUTES:-60}
+      BLACKSIGNAL_COLLECTOR_API_KEY: ${BLACKSIGNAL_COLLECTOR_API_KEY:-}
+      BLACKSIGNAL_CORS_ORIGINS: ${BLACKSIGNAL_CORS_ORIGINS:-http://localhost:3000}
+      BLACKSIGNAL_OPENAI_API_KEY: ${BLACKSIGNAL_OPENAI_API_KEY:-}
+      BLACKSIGNAL_AI_MODEL: ${BLACKSIGNAL_AI_MODEL:-gpt-6-luna}
+      BLACKSIGNAL_MAX_PENDING_EVENTS_PER_TENANT: ${BLACKSIGNAL_MAX_PENDING_EVENTS_PER_TENANT:-100000}
+      BLACKSIGNAL_EVENT_WORKER_ENABLED: "false"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      event-worker:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  event-worker:
+    build:
+      context: .
+      dockerfile: deployment/docker/backend.Dockerfile
+    command: ["python", "-m", "backend.app.worker"]
+    restart: unless-stopped
+    environment:
+      BLACKSIGNAL_ENVIRONMENT: ${BLACKSIGNAL_ENVIRONMENT:-development}
+      BLACKSIGNAL_LOG_LEVEL: ${BLACKSIGNAL_LOG_LEVEL:-INFO}
+      BLACKSIGNAL_SERVICE_ROLE: worker
+      BLACKSIGNAL_MONGODB_URI: mongodb://${MONGO_APP_USERNAME}:${MONGO_APP_PASSWORD}@mongodb:27017/blacksignal?authSource=blacksignal
+      BLACKSIGNAL_MONGODB_DATABASE: blacksignal
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deployment/docker/frontend.Dockerfile
+      args:
+        BLACKSIGNAL_API_REWRITE_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  mongodb_data:
